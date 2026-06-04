@@ -1,0 +1,1748 @@
+import { useState, useEffect, useRef } from "react";
+
+// ============================================================
+// THEME & CONSTANTS
+// ============================================================
+const COLORS = {
+  navy: "#0A1628",
+  navyLight: "#112240",
+  blue: "#1E4D8C",
+  blueLight: "#2563EB",
+  gold: "#C9962C",
+  goldLight: "#F5C842",
+  goldPale: "#FDF3DC",
+  white: "#FFFFFF",
+  gray50: "#F8FAFC",
+  gray100: "#F1F5F9",
+  gray200: "#E2E8F0",
+  gray400: "#94A3B8",
+  gray600: "#475569",
+  gray800: "#1E293B",
+  success: "#10B981",
+  warning: "#F59E0B",
+  danger: "#EF4444",
+  info: "#3B82F6",
+};
+
+const ORDER_STATUSES = [
+  { key: "received", label: "Order Received", icon: "📋", color: "#6366F1" },
+  { key: "pickup_scheduled", label: "Pickup Scheduled", icon: "📅", color: "#8B5CF6" },
+  { key: "picked_up", label: "Picked Up", icon: "🚗", color: "#EC4899" },
+  { key: "washing", label: "Washing", icon: "🫧", color: "#3B82F6" },
+  { key: "drying", label: "Drying", icon: "💨", color: "#06B6D4" },
+  { key: "ironing", label: "Ironing", icon: "♨️", color: "#F59E0B" },
+  { key: "quality_check", label: "Quality Check", icon: "✅", color: "#10B981" },
+  { key: "ready", label: "Ready for Delivery", icon: "📦", color: "#C9962C" },
+  { key: "delivered", label: "Delivered", icon: "🎉", color: "#10B981" },
+];
+
+const SERVICES = [
+  { id: 1, name: "Wash & Fold", price: 1200, unit: "per kg", icon: "👕" },
+  { id: 2, name: "Wash & Iron", price: 1800, unit: "per kg", icon: "👔" },
+  { id: 3, name: "Dry Cleaning", price: 3500, unit: "per item", icon: "🧥" },
+  { id: 4, name: "Ironing Only", price: 800, unit: "per kg", icon: "♨️" },
+  { id: 5, name: "Duvet/Bedding", price: 4500, unit: "per piece", icon: "🛏️" },
+  { id: 6, name: "Curtains", price: 5000, unit: "per set", icon: "🪟" },
+  { id: 7, name: "Sneaker Wash", price: 2500, unit: "per pair", icon: "👟" },
+  { id: 8, name: "Carpet Cleaning", price: 8000, unit: "per sqm", icon: "🔲" },
+];
+
+const PLANS = [
+  { id: "basic", name: "Basic", kg: 25, price: 22000, color: COLORS.blue, perKg: 880 },
+  { id: "standard", name: "Standard", kg: 50, price: 40000, color: COLORS.gold, perKg: 800, popular: true },
+  { id: "premium", name: "Premium", kg: 100, price: 70000, color: COLORS.navy, perKg: 700 },
+];
+
+const INVENTORY = [
+  { id: 1, name: "Ariel Detergent 5kg", category: "Detergent", stock: 45, unit: "bags", min: 10, cost: 8500 },
+  { id: 2, name: "Comfort Softener 5L", category: "Softener", stock: 8, unit: "bottles", min: 10, cost: 6200 },
+  { id: 3, name: "Polythene Bags (100pcs)", category: "Packaging", stock: 12, unit: "rolls", min: 5, cost: 1500 },
+  { id: 4, name: "Wire Hangers (50pcs)", category: "Hangers", stock: 3, unit: "packs", min: 5, cost: 900 },
+  { id: 5, name: "Laundry Bags Large", category: "Bags", stock: 25, unit: "pieces", min: 8, cost: 2200 },
+  { id: 6, name: "Stain Remover Spray", category: "Consumable", stock: 14, unit: "bottles", min: 6, cost: 3800 },
+  { id: 7, name: "Fabric Conditioner 1L", category: "Softener", stock: 20, unit: "bottles", min: 8, cost: 2100 },
+  { id: 8, name: "Packaging Tape", category: "Packaging", stock: 6, unit: "rolls", min: 5, cost: 800 },
+];
+
+const SAMPLE_ORDERS = [
+  { id: "DBL-001", customer: "Adaeze Okonkwo", phone: "0812 345 6789", services: ["Wash & Fold", "Ironing"], weight: 4.5, status: "washing", amount: 9000, date: "2024-06-04", address: "12 Banana Island, Lagos" },
+  { id: "DBL-002", customer: "Emeka Nwosu", phone: "0703 456 7890", services: ["Dry Cleaning"], weight: 2, status: "quality_check", amount: 7000, date: "2024-06-04", address: "5 Victoria Island, Lagos" },
+  { id: "DBL-003", customer: "Fatima Aliyu", phone: "0901 234 5678", services: ["Wash & Iron"], weight: 6, status: "ready", amount: 10800, date: "2024-06-03", address: "8 Lekki Phase 1, Lagos" },
+  { id: "DBL-004", customer: "Chidi Okafor", phone: "0817 654 3210", services: ["Duvet/Bedding"], weight: 1, status: "delivered", amount: 4500, date: "2024-06-03", address: "3 Ikoyi Close, Lagos" },
+  { id: "DBL-005", customer: "Ngozi Eze", phone: "0705 111 2222", services: ["Wash & Fold"], weight: 3, status: "pickup_scheduled", amount: 3600, date: "2024-06-04", address: "22 Surulere, Lagos" },
+];
+
+const RIDERS = [
+  { id: 1, name: "Tunde Balogun", phone: "0812 000 1111", status: "active", pickups: 3, deliveries: 2, rating: 4.8 },
+  { id: 2, name: "Seun Adeyemi", phone: "0901 222 3333", status: "active", pickups: 1, deliveries: 4, rating: 4.9 },
+  { id: 3, name: "Kola Olatunji", phone: "0703 444 5555", status: "offline", pickups: 0, deliveries: 0, rating: 4.7 },
+];
+
+const CUSTOMERS = [
+  { id: 1, name: "Adaeze Okonkwo", email: "adaeze@email.com", phone: "0812 345 6789", orders: 12, spent: 87500, plan: "Standard", points: 875, joined: "Jan 2024" },
+  { id: 2, name: "Emeka Nwosu", email: "emeka@email.com", phone: "0703 456 7890", orders: 8, spent: 56000, plan: "Basic", points: 560, joined: "Feb 2024" },
+  { id: 3, name: "Fatima Aliyu", email: "fatima@email.com", phone: "0901 234 5678", orders: 20, spent: 145000, plan: "Premium", points: 1450, joined: "Nov 2023" },
+  { id: 4, name: "Chidi Okafor", email: "chidi@email.com", phone: "0817 654 3210", orders: 5, spent: 22500, plan: null, points: 225, joined: "Apr 2024" },
+  { id: 5, name: "Ngozi Eze", email: "ngozi@email.com", phone: "0705 111 2222", orders: 15, spent: 98000, plan: "Standard", points: 980, joined: "Dec 2023" },
+];
+
+// ============================================================
+// UTILITY COMPONENTS
+// ============================================================
+
+const formatCurrency = (n) => `₦${n.toLocaleString()}`;
+
+const Badge = ({ color, children, size = "sm" }) => (
+  <span style={{
+    display: "inline-flex", alignItems: "center", gap: 4,
+    padding: size === "sm" ? "2px 8px" : "4px 12px",
+    borderRadius: 20, fontSize: size === "sm" ? 11 : 12,
+    fontWeight: 600, background: color + "22", color,
+    border: `1px solid ${color}44`,
+  }}>{children}</span>
+);
+
+const Card = ({ children, style = {}, glass = false }) => (
+  <div style={{
+    background: glass ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.97)",
+    borderRadius: 16, padding: "20px 24px",
+    boxShadow: glass ? "0 4px 24px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.1)" : "0 2px 16px rgba(10,22,40,0.08)",
+    border: glass ? "1px solid rgba(255,255,255,0.12)" : "1px solid rgba(226,232,240,0.8)",
+    ...style
+  }}>{children}</div>
+);
+
+const Stat = ({ label, value, sub, icon, color, trend }) => (
+  <Card style={{ flex: 1, minWidth: 160 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <div>
+        <div style={{ fontSize: 12, color: COLORS.gray400, fontWeight: 600, textTransform: "uppercase", letterSpacing: 1 }}>{label}</div>
+        <div style={{ fontSize: 26, fontWeight: 800, color: COLORS.navy, marginTop: 4, lineHeight: 1.1 }}>{value}</div>
+        {sub && <div style={{ fontSize: 12, color: COLORS.gray600, marginTop: 2 }}>{sub}</div>}
+        {trend && <div style={{ fontSize: 12, color: trend > 0 ? COLORS.success : COLORS.danger, marginTop: 4 }}>
+          {trend > 0 ? "↑" : "↓"} {Math.abs(trend)}% this month
+        </div>}
+      </div>
+      <div style={{ width: 44, height: 44, borderRadius: 12, background: (color || COLORS.blue) + "18", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>{icon}</div>
+    </div>
+  </Card>
+);
+
+const Btn = ({ children, onClick, color, outline, size = "md", style = {}, disabled }) => (
+  <button onClick={onClick} disabled={disabled} style={{
+    padding: size === "sm" ? "6px 14px" : size === "lg" ? "14px 32px" : "9px 20px",
+    borderRadius: 10, border: outline ? `2px solid ${color || COLORS.blue}` : "none",
+    background: outline ? "transparent" : (color || COLORS.blue),
+    color: outline ? (color || COLORS.blue) : "#fff",
+    fontWeight: 700, fontSize: size === "sm" ? 12 : size === "lg" ? 16 : 14,
+    cursor: disabled ? "not-allowed" : "pointer", opacity: disabled ? 0.5 : 1,
+    transition: "all 0.2s", letterSpacing: 0.3, ...style
+  }}>{children}</button>
+);
+
+const Input = ({ label, value, onChange, type = "text", placeholder, style = {} }) => (
+  <div style={{ marginBottom: 14, ...style }}>
+    {label && <label style={{ display: "block", fontSize: 12, fontWeight: 700, color: COLORS.gray600, marginBottom: 5, textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</label>}
+    <input type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+      style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, fontSize: 14, color: COLORS.navy, background: COLORS.white, outline: "none", boxSizing: "border-box" }} />
+  </div>
+);
+
+const StatusBadge = ({ status }) => {
+  const s = ORDER_STATUSES.find(x => x.key === status);
+  if (!s) return null;
+  return <Badge color={s.color}>{s.icon} {s.label}</Badge>;
+};
+
+const SectionHeader = ({ title, subtitle, action }) => (
+  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 20 }}>
+    <div>
+      <h2 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: COLORS.navy }}>{title}</h2>
+      {subtitle && <p style={{ margin: "3px 0 0", color: COLORS.gray400, fontSize: 13 }}>{subtitle}</p>}
+    </div>
+    {action}
+  </div>
+);
+
+const Table = ({ cols, rows, emptyMsg = "No data found" }) => (
+  <div style={{ overflowX: "auto" }}>
+    <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <thead>
+        <tr style={{ background: COLORS.gray50 }}>
+          {cols.map((c, i) => (
+            <th key={i} style={{ padding: "10px 14px", textAlign: "left", fontSize: 11, fontWeight: 700, color: COLORS.gray400, textTransform: "uppercase", letterSpacing: 0.8, borderBottom: `2px solid ${COLORS.gray200}` }}>{c}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.length === 0 ? (
+          <tr><td colSpan={cols.length} style={{ padding: "32px", textAlign: "center", color: COLORS.gray400 }}>{emptyMsg}</td></tr>
+        ) : rows.map((row, i) => (
+          <tr key={i} style={{ borderBottom: `1px solid ${COLORS.gray100}` }}>
+            {row.map((cell, j) => (
+              <td key={j} style={{ padding: "11px 14px", fontSize: 13, color: COLORS.gray800 }}>{cell}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
+
+const ProgressBar = ({ value, max, color }) => (
+  <div style={{ background: COLORS.gray200, borderRadius: 99, height: 6, overflow: "hidden" }}>
+    <div style={{ width: `${Math.min(100, (value / max) * 100)}%`, height: "100%", background: color || COLORS.blue, borderRadius: 99, transition: "width 0.5s" }} />
+  </div>
+);
+
+// ============================================================
+// SIDEBAR
+// ============================================================
+
+const Sidebar = ({ role, setRole, activeSection, setActiveSection, darkMode, setDarkMode, collapsed, setCollapsed }) => {
+  const menus = {
+    admin: [
+      { id: "dashboard", icon: "📊", label: "Dashboard" },
+      { id: "orders", icon: "📋", label: "Orders" },
+      { id: "customers", icon: "👥", label: "Customers" },
+      { id: "services", icon: "🧺", label: "Services & Pricing" },
+      { id: "riders", icon: "🚗", label: "Riders" },
+      { id: "inventory", icon: "📦", label: "Inventory" },
+      { id: "subscriptions", icon: "🔄", label: "Subscriptions" },
+      { id: "pos", icon: "💳", label: "POS System" },
+      { id: "reports", icon: "📈", label: "Reports" },
+      { id: "notifications", icon: "🔔", label: "Notifications" },
+      { id: "staff", icon: "👤", label: "Staff & Roles" },
+    ],
+    customer: [
+      { id: "home", icon: "🏠", label: "Home" },
+      { id: "place_order", icon: "➕", label: "Place Order" },
+      { id: "my_orders", icon: "📋", label: "My Orders" },
+      { id: "track", icon: "📍", label: "Track Order" },
+      { id: "services", icon: "💰", label: "Pricing" },
+      { id: "subscription", icon: "🔄", label: "My Plan" },
+      { id: "loyalty", icon: "⭐", label: "Rewards" },
+      { id: "invoices", icon: "🧾", label: "Invoices" },
+      { id: "addresses", icon: "📍", label: "Addresses" },
+      { id: "referral", icon: "🎁", label: "Refer & Earn" },
+    ],
+    rider: [
+      { id: "rider_dash", icon: "🏠", label: "Dashboard" },
+      { id: "pickups", icon: "📦", label: "Pickups" },
+      { id: "deliveries", icon: "🚗", label: "Deliveries" },
+      { id: "routes", icon: "🗺️", label: "Routes" },
+      { id: "history", icon: "📋", label: "History" },
+    ],
+    operations: [
+      { id: "ops_dash", icon: "🏠", label: "Dashboard" },
+      { id: "assigned", icon: "📋", label: "Assigned Orders" },
+      { id: "processing", icon: "⚙️", label: "Processing" },
+      { id: "scanning", icon: "📷", label: "Scan Orders" },
+      { id: "incidents", icon: "⚠️", label: "Incidents" },
+    ],
+  };
+
+  const items = menus[role] || menus.admin;
+  const bg = darkMode ? COLORS.navyLight : COLORS.navy;
+
+  return (
+    <div style={{
+      width: collapsed ? 64 : 230, minHeight: "100vh", background: bg,
+      display: "flex", flexDirection: "column", transition: "width 0.25s",
+      boxShadow: "4px 0 24px rgba(0,0,0,0.22)", position: "relative", zIndex: 10, flexShrink: 0
+    }}>
+      {/* Logo */}
+      <div style={{ padding: collapsed ? "24px 12px" : "24px 20px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ width: 38, height: 38, borderRadius: 10, background: `linear-gradient(135deg, ${COLORS.gold}, ${COLORS.goldLight})`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 }}>👕</div>
+          {!collapsed && (
+            <div>
+              <div style={{ color: COLORS.goldLight, fontWeight: 800, fontSize: 13, letterSpacing: 0.3 }}>DBlessed</div>
+              <div style={{ color: "rgba(255,255,255,0.45)", fontSize: 10, fontWeight: 500 }}>Laundry & Services</div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Role Switch */}
+      {!collapsed && (
+        <div style={{ padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+          <div style={{ fontSize: 10, color: "rgba(255,255,255,0.4)", marginBottom: 6, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1 }}>Switch Role</div>
+          <select value={role} onChange={e => { setRole(e.target.value); setActiveSection(Object.keys(menus)[0]); }}
+            style={{ width: "100%", padding: "7px 10px", borderRadius: 8, background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", fontSize: 12, cursor: "pointer" }}>
+            <option value="admin">🛡️ Admin</option>
+            <option value="customer">👤 Customer</option>
+            <option value="rider">🚗 Rider</option>
+            <option value="operations">⚙️ Operations</option>
+          </select>
+        </div>
+      )}
+
+      {/* Navigation */}
+      <nav style={{ flex: 1, padding: "12px 8px", overflowY: "auto" }}>
+        {items.map(item => (
+          <button key={item.id} onClick={() => setActiveSection(item.id)}
+            style={{
+              display: "flex", alignItems: "center", gap: collapsed ? 0 : 10,
+              width: "100%", padding: collapsed ? "10px 0" : "10px 12px",
+              justifyContent: collapsed ? "center" : "flex-start",
+              borderRadius: 10, border: "none", cursor: "pointer", marginBottom: 2,
+              background: activeSection === item.id ? `linear-gradient(90deg, ${COLORS.gold}22, transparent)` : "transparent",
+              color: activeSection === item.id ? COLORS.goldLight : "rgba(255,255,255,0.55)",
+              fontSize: 14, fontWeight: activeSection === item.id ? 700 : 500, transition: "all 0.15s",
+              borderLeft: activeSection === item.id ? `3px solid ${COLORS.gold}` : "3px solid transparent",
+            }}>
+            <span style={{ fontSize: 16 }}>{item.icon}</span>
+            {!collapsed && <span>{item.label}</span>}
+          </button>
+        ))}
+      </nav>
+
+      {/* Bottom actions */}
+      <div style={{ padding: "12px 8px", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+        <button onClick={() => setDarkMode(!darkMode)}
+          style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "9px 12px", borderRadius: 10, border: "none", background: "transparent", color: "rgba(255,255,255,0.45)", cursor: "pointer", fontSize: 13 }}>
+          <span>{darkMode ? "☀️" : "🌙"}</span>
+          {!collapsed && <span>{darkMode ? "Light Mode" : "Dark Mode"}</span>}
+        </button>
+        <button onClick={() => setCollapsed(!collapsed)}
+          style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "9px 12px", borderRadius: 10, border: "none", background: "transparent", color: "rgba(255,255,255,0.45)", cursor: "pointer", fontSize: 13 }}>
+          <span>{collapsed ? "→" : "←"}</span>
+          {!collapsed && <span>Collapse</span>}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// TOPBAR
+// ============================================================
+const Topbar = ({ role, section, notifications }) => {
+  const roleLabels = { admin: "Administrator", customer: "Customer Portal", rider: "Rider Dashboard", operations: "Operations Staff" };
+  return (
+    <div style={{ background: COLORS.white, borderBottom: `2px solid ${COLORS.gray100}`, padding: "0 24px", height: 62, display: "flex", alignItems: "center", justifyContent: "space-between", boxShadow: "0 2px 12px rgba(10,22,40,0.06)", position: "sticky", top: 0, zIndex: 5 }}>
+      <div>
+        <div style={{ fontSize: 17, fontWeight: 800, color: COLORS.navy }}>{section}</div>
+        <div style={{ fontSize: 11, color: COLORS.gray400, fontWeight: 600 }}>{roleLabels[role]}</div>
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <div style={{ position: "relative" }}>
+          <button style={{ background: COLORS.gray100, border: "none", borderRadius: 10, width: 38, height: 38, cursor: "pointer", fontSize: 16 }}>🔔</button>
+          <span style={{ position: "absolute", top: -4, right: -4, background: COLORS.danger, color: "#fff", borderRadius: 99, width: 16, height: 16, fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>3</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div style={{ width: 36, height: 36, borderRadius: 99, background: `linear-gradient(135deg, ${COLORS.blue}, ${COLORS.gold})`, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 800, fontSize: 13 }}>AD</div>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.navy }}>Admin User</div>
+            <div style={{ fontSize: 11, color: COLORS.gray400 }}>admin@dblessed.ng</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// ADMIN DASHBOARD
+// ============================================================
+const AdminDashboard = () => {
+  const revenueData = [68, 82, 75, 91, 88, 105, 98, 112, 125, 108, 130, 145];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const maxRev = Math.max(...revenueData);
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24 }}>
+        <Stat label="Total Revenue" value="₦2.4M" sub="June 2024" icon="💰" color={COLORS.gold} trend={18} />
+        <Stat label="Active Orders" value="47" sub="In progress" icon="📋" color={COLORS.blue} trend={12} />
+        <Stat label="Customers" value="284" sub="Registered" icon="👥" color={COLORS.success} trend={8} />
+        <Stat label="Deliveries Today" value="23" sub="Completed" icon="🚗" color={COLORS.info} trend={5} />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 20, marginBottom: 24 }}>
+        <Card>
+          <SectionHeader title="Revenue Overview" subtitle="Monthly performance (₦000s)" />
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 6, height: 140 }}>
+            {revenueData.map((v, i) => (
+              <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                <div style={{
+                  width: "100%", height: `${(v / maxRev) * 120}px`,
+                  background: i === 11 ? `linear-gradient(180deg, ${COLORS.gold}, ${COLORS.blue})` : `linear-gradient(180deg, ${COLORS.blueLight}88, ${COLORS.blue}44)`,
+                  borderRadius: "4px 4px 0 0", transition: "all 0.5s"
+                }} />
+                <div style={{ fontSize: 9, color: COLORS.gray400 }}>{months[i]}</div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card>
+          <SectionHeader title="Order Status" subtitle="Current breakdown" />
+          {[
+            { label: "Delivered", value: 145, color: COLORS.success },
+            { label: "Processing", value: 28, color: COLORS.blue },
+            { label: "Pickup", value: 12, color: COLORS.warning },
+            { label: "Quality Check", value: 7, color: COLORS.gold },
+          ].map((item, i) => (
+            <div key={i} style={{ marginBottom: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 5 }}>
+                <span style={{ color: COLORS.gray600, fontWeight: 600 }}>{item.label}</span>
+                <span style={{ color: COLORS.navy, fontWeight: 800 }}>{item.value}</span>
+              </div>
+              <ProgressBar value={item.value} max={145} color={item.color} />
+            </div>
+          ))}
+        </Card>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+        <Card>
+          <SectionHeader title="Recent Orders" action={<Btn size="sm" outline color={COLORS.blue}>View All</Btn>} />
+          {SAMPLE_ORDERS.slice(0, 4).map(o => (
+            <div key={o.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 0", borderBottom: `1px solid ${COLORS.gray100}` }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.navy }}>{o.customer}</div>
+                <div style={{ fontSize: 11, color: COLORS.gray400 }}>{o.id} · {o.services.join(", ")}</div>
+              </div>
+              <div style={{ textAlign: "right" }}>
+                <StatusBadge status={o.status} />
+                <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.gold, marginTop: 3 }}>{formatCurrency(o.amount)}</div>
+              </div>
+            </div>
+          ))}
+        </Card>
+
+        <Card>
+          <SectionHeader title="Top Customers" action={<Btn size="sm" outline color={COLORS.blue}>View All</Btn>} />
+          {CUSTOMERS.slice(0, 4).map((c, i) => (
+            <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: `1px solid ${COLORS.gray100}` }}>
+              <div style={{ width: 32, height: 32, borderRadius: 99, background: `linear-gradient(135deg, ${COLORS.blue}, ${COLORS.gold})`, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 12, fontWeight: 800, flexShrink: 0 }}>
+                {c.name.split(" ").map(n => n[0]).join("")}
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.navy }}>{c.name}</div>
+                <div style={{ fontSize: 11, color: COLORS.gray400 }}>{c.orders} orders · {c.plan || "No plan"}</div>
+              </div>
+              <div style={{ fontSize: 13, fontWeight: 800, color: COLORS.gold }}>{formatCurrency(c.spent)}</div>
+            </div>
+          ))}
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// ORDERS MANAGEMENT
+// ============================================================
+const OrdersManagement = () => {
+  const [orders, setOrders] = useState(SAMPLE_ORDERS);
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState(null);
+
+  const filtered = orders.filter(o =>
+    (filter === "all" || o.status === filter) &&
+    (o.customer.toLowerCase().includes(search.toLowerCase()) || o.id.includes(search))
+  );
+
+  const updateStatus = (id, newStatus) => {
+    setOrders(prev => prev.map(o => o.id === id ? { ...o, status: newStatus } : o));
+    if (selected?.id === id) setSelected(prev => ({ ...prev, status: newStatus }));
+  };
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24 }}>
+        <Stat label="Total Orders" value={orders.length} icon="📋" color={COLORS.blue} />
+        <Stat label="Processing" value={orders.filter(o => ["washing", "drying", "ironing"].includes(o.status)).length} icon="⚙️" color={COLORS.info} />
+        <Stat label="Ready" value={orders.filter(o => o.status === "ready").length} icon="📦" color={COLORS.gold} />
+        <Stat label="Delivered" value={orders.filter(o => o.status === "delivered").length} icon="✅" color={COLORS.success} />
+      </div>
+
+      <Card>
+        <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
+          <input placeholder="Search orders..." value={search} onChange={e => setSearch(e.target.value)}
+            style={{ padding: "9px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, fontSize: 14, flex: 1, minWidth: 200, outline: "none" }} />
+          <select value={filter} onChange={e => setFilter(e.target.value)}
+            style={{ padding: "9px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, fontSize: 14, outline: "none", cursor: "pointer" }}>
+            <option value="all">All Statuses</option>
+            {ORDER_STATUSES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
+          </select>
+          <Btn color={COLORS.gold}>+ New Order</Btn>
+        </div>
+
+        <Table
+          cols={["Order ID", "Customer", "Services", "Weight", "Status", "Amount", "Action"]}
+          rows={filtered.map(o => [
+            <span style={{ fontWeight: 700, color: COLORS.blue }}>{o.id}</span>,
+            <div><div style={{ fontWeight: 700 }}>{o.customer}</div><div style={{ fontSize: 11, color: COLORS.gray400 }}>{o.phone}</div></div>,
+            o.services.join(", "),
+            `${o.weight} kg`,
+            <StatusBadge status={o.status} />,
+            <span style={{ fontWeight: 700, color: COLORS.gold }}>{formatCurrency(o.amount)}</span>,
+            <Btn size="sm" onClick={() => setSelected(o)} color={COLORS.blue} outline>Manage</Btn>
+          ])}
+        />
+      </Card>
+
+      {selected && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }}
+          onClick={() => setSelected(null)}>
+          <div style={{ background: "#fff", borderRadius: 20, padding: 28, maxWidth: 560, width: "90%", boxShadow: "0 24px 80px rgba(0,0,0,0.3)" }}
+            onClick={e => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
+              <div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: COLORS.navy }}>{selected.id}</div>
+                <div style={{ color: COLORS.gray400, fontSize: 13 }}>{selected.date}</div>
+              </div>
+              <StatusBadge status={selected.status} />
+            </div>
+
+            <div style={{ background: COLORS.gray50, borderRadius: 12, padding: 16, marginBottom: 20 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                {[
+                  ["Customer", selected.customer], ["Phone", selected.phone],
+                  ["Services", selected.services.join(", ")], ["Weight", `${selected.weight} kg`],
+                  ["Amount", formatCurrency(selected.amount)], ["Address", selected.address]
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <div style={{ fontSize: 10, color: COLORS.gray400, fontWeight: 700, textTransform: "uppercase" }}>{k}</div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.navy }}>{v}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.gray600, marginBottom: 10, textTransform: "uppercase" }}>Update Status</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {ORDER_STATUSES.map(s => (
+                  <button key={s.key} onClick={() => updateStatus(selected.id, s.key)}
+                    style={{ padding: "6px 12px", borderRadius: 8, border: `2px solid ${s.color}`, background: selected.status === s.key ? s.color : "transparent", color: selected.status === s.key ? "#fff" : s.color, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                    {s.icon} {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <Btn outline color={COLORS.gray400} onClick={() => setSelected(null)}>Close</Btn>
+              <Btn color={COLORS.gold}>🖨️ Print Invoice</Btn>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ============================================================
+// CUSTOMERS MANAGEMENT
+// ============================================================
+const CustomersManagement = () => {
+  const [search, setSearch] = useState("");
+  const filtered = CUSTOMERS.filter(c => c.name.toLowerCase().includes(search.toLowerCase()) || c.email.includes(search));
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24 }}>
+        <Stat label="Total Customers" value={CUSTOMERS.length} icon="👥" color={COLORS.blue} />
+        <Stat label="With Plans" value={CUSTOMERS.filter(c => c.plan).length} icon="🔄" color={COLORS.gold} />
+        <Stat label="Total Revenue" value="₦4.09M" icon="💰" color={COLORS.success} />
+        <Stat label="Avg. Spend" value="₦81,800" icon="📊" color={COLORS.info} />
+      </div>
+      <Card>
+        <div style={{ display: "flex", gap: 12, marginBottom: 20 }}>
+          <input placeholder="Search customers..." value={search} onChange={e => setSearch(e.target.value)}
+            style={{ padding: "9px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, fontSize: 14, flex: 1, outline: "none" }} />
+          <Btn color={COLORS.gold}>+ Add Customer</Btn>
+          <Btn color={COLORS.blue} outline>📧 Bulk Message</Btn>
+        </div>
+        <Table
+          cols={["Customer", "Contact", "Orders", "Total Spent", "Plan", "Points", "Joined"]}
+          rows={filtered.map(c => [
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ width: 32, height: 32, borderRadius: 99, background: `linear-gradient(135deg, ${COLORS.blue}, ${COLORS.gold})`, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontSize: 12, fontWeight: 800 }}>
+                {c.name.split(" ").map(n => n[0]).join("")}
+              </div>
+              <div>
+                <div style={{ fontWeight: 700 }}>{c.name}</div>
+                <div style={{ fontSize: 11, color: COLORS.gray400 }}>{c.email}</div>
+              </div>
+            </div>,
+            c.phone,
+            c.orders,
+            <span style={{ fontWeight: 700, color: COLORS.gold }}>{formatCurrency(c.spent)}</span>,
+            c.plan ? <Badge color={COLORS.blue}>{c.plan}</Badge> : <Badge color={COLORS.gray400}>None</Badge>,
+            <span style={{ fontWeight: 700 }}>⭐ {c.points}</span>,
+            c.joined,
+          ])}
+        />
+      </Card>
+    </div>
+  );
+};
+
+// ============================================================
+// SERVICES & PRICING
+// ============================================================
+const ServicesManagement = () => {
+  const [services, setServices] = useState(SERVICES);
+  const [editing, setEditing] = useState(null);
+  const [editPrice, setEditPrice] = useState("");
+
+  return (
+    <div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 24 }}>
+        <Card>
+          <SectionHeader title="Service Pricing" action={<Btn size="sm" color={COLORS.gold}>+ Add Service</Btn>} />
+          {services.map(s => (
+            <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderBottom: `1px solid ${COLORS.gray100}` }}>
+              <span style={{ fontSize: 24 }}>{s.icon}</span>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 700, color: COLORS.navy }}>{s.name}</div>
+                <div style={{ fontSize: 12, color: COLORS.gray400 }}>{s.unit}</div>
+              </div>
+              {editing === s.id ? (
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <input value={editPrice} onChange={e => setEditPrice(e.target.value)} style={{ width: 90, padding: "6px 10px", borderRadius: 8, border: `1.5px solid ${COLORS.blue}`, fontSize: 14 }} />
+                  <Btn size="sm" color={COLORS.success} onClick={() => { setServices(prev => prev.map(x => x.id === s.id ? { ...x, price: Number(editPrice) } : x)); setEditing(null); }}>✓</Btn>
+                </div>
+              ) : (
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span style={{ fontWeight: 800, color: COLORS.gold }}>{formatCurrency(s.price)}</span>
+                  <Btn size="sm" outline color={COLORS.blue} onClick={() => { setEditing(s.id); setEditPrice(s.price); }}>Edit</Btn>
+                </div>
+              )}
+            </div>
+          ))}
+        </Card>
+
+        <div>
+          <Card style={{ marginBottom: 20 }}>
+            <SectionHeader title="Subscription Plans" />
+            {PLANS.map(p => (
+              <div key={p.id} style={{ background: `linear-gradient(135deg, ${p.color}12, ${p.color}06)`, border: `1.5px solid ${p.color}33`, borderRadius: 14, padding: 16, marginBottom: 12 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <div style={{ fontWeight: 800, color: p.color, fontSize: 15 }}>{p.name} Plan {p.popular ? "⭐" : ""}</div>
+                    <div style={{ fontSize: 13, color: COLORS.gray600, marginTop: 2 }}>{p.kg}kg/month · ₦{p.perKg}/kg</div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 20, fontWeight: 900, color: p.color }}>{formatCurrency(p.price)}</div>
+                    <div style={{ fontSize: 11, color: COLORS.gray400 }}>per month</div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </Card>
+
+          <Card>
+            <SectionHeader title="Service Breakdown" />
+            <div style={{ display: "flex", alignItems: "flex-end", gap: 8, height: 100 }}>
+              {services.slice(0, 6).map((s, i) => (
+                <div key={s.id} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                  <div style={{ width: "100%", height: `${(s.price / 8000) * 90}px`, background: `linear-gradient(180deg, ${COLORS.gold}, ${COLORS.blue})`, borderRadius: "4px 4px 0 0" }} />
+                  <div style={{ fontSize: 9, color: COLORS.gray400, textAlign: "center" }}>{s.icon}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// RIDERS DASHBOARD
+// ============================================================
+const RidersDashboard = () => (
+  <div>
+    <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24 }}>
+      <Stat label="Active Riders" value={RIDERS.filter(r => r.status === "active").length} icon="🚗" color={COLORS.blue} />
+      <Stat label="Pickups Today" value="7" icon="📦" color={COLORS.gold} />
+      <Stat label="Deliveries Today" value="11" icon="🏠" color={COLORS.success} />
+      <Stat label="Avg. Rating" value="4.8" icon="⭐" color={COLORS.warning} />
+    </div>
+
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <Card>
+        <SectionHeader title="Rider Status" action={<Btn size="sm" color={COLORS.gold}>+ Add Rider</Btn>} />
+        {RIDERS.map(r => (
+          <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 0", borderBottom: `1px solid ${COLORS.gray100}` }}>
+            <div style={{ position: "relative" }}>
+              <div style={{ width: 40, height: 40, borderRadius: 99, background: `linear-gradient(135deg, ${COLORS.navy}, ${COLORS.blue})`, display: "flex", alignItems: "center", justifyContent: "center", color: "#fff", fontWeight: 800, fontSize: 14 }}>
+                {r.name.split(" ").map(n => n[0]).join("")}
+              </div>
+              <div style={{ position: "absolute", bottom: 0, right: 0, width: 11, height: 11, borderRadius: 99, background: r.status === "active" ? COLORS.success : COLORS.gray400, border: "2px solid white" }} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 700, color: COLORS.navy }}>{r.name}</div>
+              <div style={{ fontSize: 11, color: COLORS.gray400 }}>{r.phone}</div>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              <div style={{ fontSize: 12, color: COLORS.gray600 }}>📦 {r.pickups} · 🚗 {r.deliveries}</div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.warning }}>⭐ {r.rating}</div>
+            </div>
+          </div>
+        ))}
+      </Card>
+
+      <Card>
+        <SectionHeader title="Active Assignments" />
+        {SAMPLE_ORDERS.filter(o => ["pickup_scheduled", "picked_up", "ready"].includes(o.status)).map(o => (
+          <div key={o.id} style={{ background: COLORS.gray50, borderRadius: 12, padding: 14, marginBottom: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+              <span style={{ fontWeight: 700, color: COLORS.navy }}>{o.customer}</span>
+              <StatusBadge status={o.status} />
+            </div>
+            <div style={{ fontSize: 12, color: COLORS.gray600 }}>📍 {o.address}</div>
+            <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+              <Btn size="sm" color={COLORS.blue}>Assign Rider</Btn>
+              <Btn size="sm" outline color={COLORS.gold}>View Route</Btn>
+            </div>
+          </div>
+        ))}
+      </Card>
+    </div>
+  </div>
+);
+
+// ============================================================
+// INVENTORY
+// ============================================================
+const InventoryManagement = () => {
+  const lowStock = INVENTORY.filter(i => i.stock <= i.min);
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24 }}>
+        <Stat label="Total Items" value={INVENTORY.length} icon="📦" color={COLORS.blue} />
+        <Stat label="Low Stock Alerts" value={lowStock.length} icon="⚠️" color={COLORS.danger} />
+        <Stat label="Categories" value="6" icon="🗂️" color={COLORS.gold} />
+        <Stat label="Est. Value" value="₦124K" icon="💰" color={COLORS.success} />
+      </div>
+
+      {lowStock.length > 0 && (
+        <div style={{ background: COLORS.danger + "12", border: `2px solid ${COLORS.danger}33`, borderRadius: 14, padding: 16, marginBottom: 20 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+            <span style={{ fontSize: 20 }}>⚠️</span>
+            <span style={{ fontWeight: 800, color: COLORS.danger, fontSize: 14 }}>Low Stock Alert — {lowStock.length} items need restocking</span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {lowStock.map(i => <Badge key={i.id} color={COLORS.danger}>{i.name}: {i.stock} {i.unit} left</Badge>)}
+          </div>
+        </div>
+      )}
+
+      <Card>
+        <SectionHeader title="Inventory Items" action={<div style={{ display: "flex", gap: 8 }}><Btn size="sm" color={COLORS.gold}>+ Add Item</Btn><Btn size="sm" outline color={COLORS.blue}>📊 Report</Btn></div>} />
+        <Table
+          cols={["Item", "Category", "Stock", "Min Level", "Status", "Unit Cost", "Action"]}
+          rows={INVENTORY.map(item => [
+            <span style={{ fontWeight: 700 }}>{item.name}</span>,
+            <Badge color={COLORS.blue}>{item.category}</Badge>,
+            <div>
+              <span style={{ fontWeight: 700 }}>{item.stock} {item.unit}</span>
+              <ProgressBar value={item.stock} max={item.min * 4} color={item.stock <= item.min ? COLORS.danger : COLORS.success} />
+            </div>,
+            `${item.min} ${item.unit}`,
+            item.stock <= item.min
+              ? <Badge color={COLORS.danger}>⚠️ Low</Badge>
+              : <Badge color={COLORS.success}>✓ OK</Badge>,
+            formatCurrency(item.cost),
+            <Btn size="sm" outline color={COLORS.blue}>Restock</Btn>
+          ])}
+        />
+      </Card>
+    </div>
+  );
+};
+
+// ============================================================
+// POS SYSTEM
+// ============================================================
+const POSSystem = () => {
+  const [cart, setCart] = useState([]);
+  const [customerName, setCustomerName] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("cash");
+  const [paid, setPaid] = useState(false);
+
+  const addToCart = (service) => {
+    setCart(prev => {
+      const existing = prev.find(i => i.id === service.id);
+      if (existing) return prev.map(i => i.id === service.id ? { ...i, qty: i.qty + 1 } : i);
+      return [...prev, { ...service, qty: 1 }];
+    });
+  };
+
+  const removeFromCart = (id) => setCart(prev => prev.filter(i => i.id !== id));
+  const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+  const tax = Math.round(total * 0.075);
+
+  const handleCheckout = () => { setPaid(true); };
+  const handleReset = () => { setCart([]); setCustomerName(""); setPaid(false); };
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 380px", gap: 20, minHeight: "70vh" }}>
+      <Card>
+        <SectionHeader title="Services Menu" subtitle="Tap to add to cart" />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 12 }}>
+          {SERVICES.map(s => (
+            <button key={s.id} onClick={() => addToCart(s)}
+              style={{ padding: 16, borderRadius: 14, border: `2px solid ${COLORS.gray200}`, background: COLORS.white, cursor: "pointer", textAlign: "left", transition: "all 0.15s" }}>
+              <div style={{ fontSize: 28, marginBottom: 8 }}>{s.icon}</div>
+              <div style={{ fontWeight: 700, fontSize: 13, color: COLORS.navy }}>{s.name}</div>
+              <div style={{ fontSize: 12, color: COLORS.gray400, marginBottom: 6 }}>{s.unit}</div>
+              <div style={{ fontWeight: 800, color: COLORS.gold, fontSize: 15 }}>{formatCurrency(s.price)}</div>
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <SectionHeader title={paid ? "✅ Receipt" : "🛒 Order Summary"} />
+
+        {paid ? (
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
+            <div style={{ fontWeight: 800, color: COLORS.success, fontSize: 18, marginBottom: 4 }}>Payment Successful!</div>
+            <div style={{ color: COLORS.gray400, marginBottom: 24 }}>Receipt sent to customer</div>
+            <div style={{ background: COLORS.gray50, borderRadius: 12, padding: 16, marginBottom: 20, textAlign: "left" }}>
+              <div style={{ fontWeight: 700, fontSize: 14, color: COLORS.navy, marginBottom: 10 }}>🧾 DBL-{Math.floor(Math.random() * 9000) + 1000}</div>
+              {cart.map(i => (
+                <div key={i.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 6 }}>
+                  <span>{i.icon} {i.name} ×{i.qty}</span>
+                  <span style={{ fontWeight: 700 }}>{formatCurrency(i.price * i.qty)}</span>
+                </div>
+              ))}
+              <div style={{ borderTop: `2px solid ${COLORS.gray200}`, paddingTop: 10, marginTop: 10 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800, fontSize: 15 }}>
+                  <span>Total Paid</span>
+                  <span style={{ color: COLORS.gold }}>{formatCurrency(total + tax)}</span>
+                </div>
+                <div style={{ fontSize: 11, color: COLORS.gray400 }}>via {paymentMethod.toUpperCase()}</div>
+              </div>
+            </div>
+            <Btn color={COLORS.blue} onClick={handleReset} style={{ width: "100%" }}>New Transaction</Btn>
+          </div>
+        ) : (
+          <>
+            <Input label="Customer Name / Phone" value={customerName} onChange={setCustomerName} placeholder="Walk-in customer" />
+
+            {cart.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "32px 0", color: COLORS.gray400 }}>
+                <div style={{ fontSize: 36, marginBottom: 8 }}>🛒</div>
+                <div>Add services from the menu</div>
+              </div>
+            ) : (
+              <>
+                {cart.map(i => (
+                  <div key={i.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: `1px solid ${COLORS.gray100}` }}>
+                    <span style={{ fontSize: 20 }}>{i.icon}</span>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>{i.name}</div>
+                      <div style={{ fontSize: 11, color: COLORS.gray400 }}>{i.unit}</div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <button onClick={() => i.qty > 1 ? setCart(p => p.map(x => x.id === i.id ? { ...x, qty: x.qty - 1 } : x)) : removeFromCart(i.id)}
+                        style={{ width: 24, height: 24, borderRadius: 6, border: `1px solid ${COLORS.gray200}`, background: "transparent", cursor: "pointer", fontSize: 14 }}>-</button>
+                      <span style={{ fontWeight: 700, minWidth: 16, textAlign: "center" }}>{i.qty}</span>
+                      <button onClick={() => addToCart(i)}
+                        style={{ width: 24, height: 24, borderRadius: 6, border: `1px solid ${COLORS.blue}`, background: COLORS.blue, color: "#fff", cursor: "pointer", fontSize: 14 }}>+</button>
+                    </div>
+                    <span style={{ fontWeight: 800, color: COLORS.gold, minWidth: 70, textAlign: "right", fontSize: 13 }}>{formatCurrency(i.price * i.qty)}</span>
+                  </div>
+                ))}
+
+                <div style={{ background: COLORS.gray50, borderRadius: 12, padding: 14, marginTop: 16 }}>
+                  {[["Subtotal", formatCurrency(total)], ["VAT (7.5%)", formatCurrency(tax)], ["Total", formatCurrency(total + tax)]].map(([k, v], i) => (
+                    <div key={k} style={{ display: "flex", justifyContent: "space-between", marginBottom: i < 2 ? 6 : 0, fontWeight: i === 2 ? 800 : 600, fontSize: i === 2 ? 16 : 13, color: i === 2 ? COLORS.gold : COLORS.gray600, paddingTop: i === 2 ? 10 : 0, borderTop: i === 2 ? `2px solid ${COLORS.gray200}` : "none", marginTop: i === 2 ? 10 : 0 }}>
+                      <span>{k}</span><span>{v}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ marginTop: 16 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.gray600, marginBottom: 8, textTransform: "uppercase" }}>Payment Method</div>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                    {["cash", "transfer", "card", "mobile"].map(m => (
+                      <button key={m} onClick={() => setPaymentMethod(m)}
+                        style={{ padding: "10px", borderRadius: 10, border: `2px solid ${paymentMethod === m ? COLORS.gold : COLORS.gray200}`, background: paymentMethod === m ? COLORS.gold + "15" : "transparent", fontWeight: 700, fontSize: 13, color: paymentMethod === m ? COLORS.gold : COLORS.gray600, cursor: "pointer", textTransform: "capitalize" }}>
+                        {m === "cash" ? "💵" : m === "transfer" ? "🏦" : m === "card" ? "💳" : "📱"} {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <Btn color={COLORS.gold} onClick={handleCheckout} style={{ width: "100%", marginTop: 16 }} size="lg">
+                  💳 Checkout {formatCurrency(total + tax)}
+                </Btn>
+              </>
+            )}
+          </>
+        )}
+      </Card>
+    </div>
+  );
+};
+
+// ============================================================
+// SUBSCRIPTIONS
+// ============================================================
+const Subscriptions = () => (
+  <div>
+    <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24 }}>
+      <Stat label="Active Subs" value="47" icon="🔄" color={COLORS.blue} />
+      <Stat label="Monthly Revenue" value="₦1.89M" icon="💰" color={COLORS.gold} />
+      <Stat label="Expiring Soon" value="8" icon="⏳" color={COLORS.warning} />
+      <Stat label="Premium Members" value="12" icon="👑" color={COLORS.navy} />
+    </div>
+
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 20, marginBottom: 24 }}>
+      {PLANS.map(p => (
+        <Card key={p.id} style={{ border: p.popular ? `2px solid ${COLORS.gold}` : undefined, position: "relative" }}>
+          {p.popular && <div style={{ position: "absolute", top: -12, left: "50%", transform: "translateX(-50%)", background: `linear-gradient(90deg, ${COLORS.gold}, ${COLORS.goldLight})`, color: "#fff", borderRadius: 99, padding: "3px 14px", fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}>Most Popular</div>}
+          <div style={{ textAlign: "center", padding: "12px 0" }}>
+            <div style={{ fontSize: 32, marginBottom: 8 }}>{p.id === "basic" ? "🌱" : p.id === "standard" ? "⭐" : "👑"}</div>
+            <div style={{ fontSize: 20, fontWeight: 900, color: p.color }}>{p.name}</div>
+            <div style={{ fontSize: 36, fontWeight: 900, color: COLORS.navy, margin: "12px 0 4px" }}>{formatCurrency(p.price)}</div>
+            <div style={{ fontSize: 13, color: COLORS.gray400 }}>per month</div>
+            <div style={{ background: p.color + "18", borderRadius: 10, padding: "10px 14px", margin: "16px 0" }}>
+              <div style={{ fontWeight: 800, color: p.color, fontSize: 15 }}>{p.kg} kg/month</div>
+              <div style={{ fontSize: 12, color: COLORS.gray400 }}>₦{p.perKg}/kg effective rate</div>
+            </div>
+            <div style={{ fontSize: 13, color: COLORS.gray600, marginBottom: 4 }}>✓ Free pickup & delivery</div>
+            <div style={{ fontSize: 13, color: COLORS.gray600, marginBottom: 4 }}>✓ Priority processing</div>
+            <div style={{ fontSize: 13, color: COLORS.gray600, marginBottom: 16 }}>{p.id !== "basic" ? "✓ Loyalty points 2×" : "✓ Loyalty points"}</div>
+            <Btn color={p.color} style={{ width: "100%" }}>Manage Plan</Btn>
+          </div>
+        </Card>
+      ))}
+    </div>
+
+    <Card>
+      <SectionHeader title="Subscriber List" action={<Btn size="sm" color={COLORS.gold}>Export</Btn>} />
+      <Table
+        cols={["Customer", "Plan", "kg Used", "kg Remaining", "Renewal", "Status"]}
+        rows={CUSTOMERS.filter(c => c.plan).map(c => {
+          const plan = PLANS.find(p => p.name === c.plan);
+          const used = Math.floor(Math.random() * (plan?.kg || 25));
+          return [
+            c.name,
+            <Badge color={plan?.color || COLORS.blue}>{c.plan}</Badge>,
+            `${used} kg`,
+            <span style={{ fontWeight: 700, color: used > (plan?.kg || 25) * 0.8 ? COLORS.warning : COLORS.success }}>{(plan?.kg || 25) - used} kg</span>,
+            "July 1, 2024",
+            <Badge color={COLORS.success}>Active</Badge>
+          ];
+        })}
+      />
+    </Card>
+  </div>
+);
+
+// ============================================================
+// REPORTS
+// ============================================================
+const Reports = () => (
+  <div>
+    <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24 }}>
+      <Stat label="Revenue (June)" value="₦2.4M" icon="💰" color={COLORS.gold} trend={18} />
+      <Stat label="Expenses" value="₦680K" icon="📤" color={COLORS.danger} />
+      <Stat label="Net Profit" value="₦1.72M" icon="📊" color={COLORS.success} trend={22} />
+      <Stat label="Orders" value="184" icon="📋" color={COLORS.blue} trend={12} />
+    </div>
+
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
+      <Card>
+        <SectionHeader title="Revenue vs Expenses" subtitle="Last 6 months" />
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 10, height: 150 }}>
+          {[
+            { m: "Jan", rev: 180, exp: 60 }, { m: "Feb", rev: 210, exp: 72 }, { m: "Mar", rev: 195, exp: 65 },
+            { m: "Apr", rev: 240, exp: 78 }, { m: "May", rev: 220, exp: 70 }, { m: "Jun", rev: 275, exp: 85 }
+          ].map((d, i) => (
+            <div key={i} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 2, width: "100%" }}>
+                <div style={{ flex: 1, height: `${(d.rev / 275) * 130}px`, background: `linear-gradient(180deg, ${COLORS.gold}, ${COLORS.blue})`, borderRadius: "4px 4px 0 0" }} />
+                <div style={{ flex: 1, height: `${(d.exp / 275) * 130}px`, background: `linear-gradient(180deg, ${COLORS.danger}88, ${COLORS.danger}44)`, borderRadius: "4px 4px 0 0" }} />
+              </div>
+              <div style={{ fontSize: 9, color: COLORS.gray400 }}>{d.m}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ display: "flex", gap: 16, marginTop: 10 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <div style={{ width: 12, height: 12, borderRadius: 3, background: COLORS.gold }} /><span style={{ color: COLORS.gray600 }}>Revenue</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <div style={{ width: 12, height: 12, borderRadius: 3, background: COLORS.danger + "88" }} /><span style={{ color: COLORS.gray600 }}>Expenses</span>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <SectionHeader title="Service Revenue Split" />
+        {[
+          { name: "Wash & Fold", pct: 38, color: COLORS.blue },
+          { name: "Wash & Iron", pct: 28, color: COLORS.gold },
+          { name: "Dry Cleaning", pct: 18, color: COLORS.navy },
+          { name: "Others", pct: 16, color: COLORS.gray400 },
+        ].map(s => (
+          <div key={s.name} style={{ marginBottom: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 5 }}>
+              <span style={{ fontWeight: 600, color: COLORS.gray700 }}>{s.name}</span>
+              <span style={{ fontWeight: 800, color: s.color }}>{s.pct}%</span>
+            </div>
+            <ProgressBar value={s.pct} max={100} color={s.color} />
+          </div>
+        ))}
+        <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+          <Btn color={COLORS.gold} style={{ flex: 1 }}>📄 Export PDF</Btn>
+          <Btn color={COLORS.success} style={{ flex: 1 }}>📊 Export Excel</Btn>
+        </div>
+      </Card>
+    </div>
+  </div>
+);
+
+// ============================================================
+// NOTIFICATIONS
+// ============================================================
+const Notifications = () => {
+  const [msg, setMsg] = useState("");
+  const [channel, setChannel] = useState("all");
+  const [segment, setSegment] = useState("all");
+
+  const templates = [
+    { icon: "📋", label: "Order Received", text: "Hi {name}, your laundry order #{id} has been received. We'll schedule a pickup shortly." },
+    { icon: "🚗", label: "Pickup Scheduled", text: "Hi {name}, your pickup is scheduled for today between 2PM–5PM. Our rider will call 30 mins before arrival." },
+    { icon: "🫧", label: "Currently Washing", text: "Hi {name}, great news! Your laundry is currently being washed. We'll notify you when it's done." },
+    { icon: "📦", label: "Ready for Delivery", text: "Hi {name}, your laundry is freshly done and ready for delivery. Expect it today!" },
+    { icon: "🔄", label: "Subscription Expiry", text: "Hi {name}, your {plan} subscription expires in 3 days. Renew now to keep enjoying seamless laundry." },
+  ];
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: 20 }}>
+      <Card>
+        <SectionHeader title="Compose Notification" subtitle="Send to customers via multiple channels" />
+
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.gray600, marginBottom: 8, textTransform: "uppercase" }}>Quick Templates</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {templates.map(t => (
+              <button key={t.label} onClick={() => setMsg(t.text)}
+                style={{ padding: "8px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, background: COLORS.white, cursor: "pointer", fontSize: 13, fontWeight: 600, color: COLORS.navy }}>
+                {t.icon} {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 16 }}>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.gray600, marginBottom: 6, textTransform: "uppercase" }}>Customer Segment</div>
+            <select value={segment} onChange={e => setSegment(e.target.value)}
+              style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, fontSize: 14, outline: "none" }}>
+              <option value="all">All Customers</option>
+              <option value="active">Active Subscribers</option>
+              <option value="inactive">Inactive (30+ days)</option>
+              <option value="basic">Basic Plan</option>
+              <option value="standard">Standard Plan</option>
+              <option value="premium">Premium Plan</option>
+            </select>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.gray600, marginBottom: 6, textTransform: "uppercase" }}>Channel</div>
+            <select value={channel} onChange={e => setChannel(e.target.value)}
+              style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, fontSize: 14, outline: "none" }}>
+              <option value="all">📣 All Channels</option>
+              <option value="email">📧 Email</option>
+              <option value="sms">📱 SMS</option>
+              <option value="whatsapp">💬 WhatsApp</option>
+              <option value="push">🔔 Push Notification</option>
+            </select>
+          </div>
+        </div>
+
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.gray600, marginBottom: 6, textTransform: "uppercase" }}>Message</div>
+          <textarea value={msg} onChange={e => setMsg(e.target.value)} rows={5} placeholder="Type your message... Use {name} for customer name, {id} for order ID"
+            style={{ width: "100%", padding: "12px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, fontSize: 14, resize: "vertical", outline: "none", boxSizing: "border-box" }} />
+          <div style={{ fontSize: 11, color: COLORS.gray400, marginTop: 4 }}>{msg.length}/500 characters</div>
+        </div>
+
+        <div style={{ display: "flex", gap: 12 }}>
+          <Btn color={COLORS.gold} style={{ flex: 1 }} size="lg">📤 Send Now</Btn>
+          <Btn color={COLORS.blue} outline>⏱️ Schedule</Btn>
+          <Btn color={COLORS.gray400} outline>👁️ Preview</Btn>
+        </div>
+      </Card>
+
+      <div>
+        <Card style={{ marginBottom: 20 }}>
+          <SectionHeader title="Recent Notifications" />
+          {[
+            { type: "sms", msg: "Order DBL-001 is ready for delivery", time: "2 min ago", status: "sent" },
+            { type: "email", msg: "Subscription renewal reminder sent", time: "1 hr ago", status: "sent" },
+            { type: "whatsapp", msg: "Pickup confirmed for Adaeze Okonkwo", time: "2 hr ago", status: "delivered" },
+            { type: "push", msg: "Flash sale — 20% off dry cleaning", time: "1 day ago", status: "sent" },
+          ].map((n, i) => (
+            <div key={i} style={{ padding: "10px 0", borderBottom: `1px solid ${COLORS.gray100}` }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                <span style={{ fontSize: 14 }}>{n.type === "sms" ? "📱" : n.type === "email" ? "📧" : n.type === "whatsapp" ? "💬" : "🔔"}</span>
+                <Badge color={COLORS.success}>{n.status}</Badge>
+                <span style={{ fontSize: 11, color: COLORS.gray400, marginLeft: "auto" }}>{n.time}</span>
+              </div>
+              <div style={{ fontSize: 12, color: COLORS.gray600 }}>{n.msg}</div>
+            </div>
+          ))}
+        </Card>
+
+        <Card>
+          <div style={{ fontWeight: 800, color: COLORS.navy, marginBottom: 14 }}>Auto-triggers Active</div>
+          {[
+            { trigger: "Order Created", active: true },
+            { trigger: "Pickup Assigned", active: true },
+            { trigger: "Status Changed", active: true },
+            { trigger: "Ready for Delivery", active: true },
+            { trigger: "Sub Expiry (3 days)", active: true },
+            { trigger: "Inactivity (30 days)", active: false },
+          ].map((t, i) => (
+            <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${COLORS.gray100}` }}>
+              <span style={{ fontSize: 13, color: COLORS.gray700 }}>{t.trigger}</span>
+              <div style={{ width: 38, height: 20, borderRadius: 99, background: t.active ? COLORS.success : COLORS.gray200, position: "relative", cursor: "pointer" }}>
+                <div style={{ position: "absolute", top: 2, left: t.active ? 18 : 2, width: 16, height: 16, borderRadius: 99, background: "#fff", transition: "left 0.2s", boxShadow: "0 1px 4px rgba(0,0,0,0.2)" }} />
+              </div>
+            </div>
+          ))}
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// CUSTOMER PORTAL
+// ============================================================
+const CustomerPortal = ({ section, setSection }) => {
+  const renderContent = () => {
+    switch (section) {
+      case "home": return <CustomerHome setSection={setSection} />;
+      case "place_order": return <PlaceOrder />;
+      case "my_orders": return <MyOrders />;
+      case "track": return <TrackOrder />;
+      case "services": return <ServicePricing />;
+      case "subscription": return <MyPlan />;
+      case "loyalty": return <LoyaltyRewards />;
+      case "referral": return <ReferralProgram />;
+      default: return <CustomerHome setSection={setSection} />;
+    }
+  };
+  return renderContent();
+};
+
+const CustomerHome = ({ setSection }) => (
+  <div>
+    <div style={{ background: `linear-gradient(135deg, ${COLORS.navy}, ${COLORS.blue})`, borderRadius: 20, padding: "28px 28px 100px", color: "#fff", marginBottom: -80, position: "relative", overflow: "hidden" }}>
+      <div style={{ position: "absolute", right: 30, top: 20, fontSize: 80, opacity: 0.1 }}>👕</div>
+      <div style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", marginBottom: 4 }}>Welcome back,</div>
+      <div style={{ fontSize: 24, fontWeight: 900, marginBottom: 8 }}>Adaeze Okonkwo 👋</div>
+      <div style={{ display: "flex", gap: 20 }}>
+        <div><div style={{ fontSize: 22, fontWeight: 900, color: COLORS.goldLight }}>⭐ 875</div><div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Loyalty Points</div></div>
+        <div><div style={{ fontSize: 22, fontWeight: 900, color: COLORS.goldLight }}>12</div><div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Total Orders</div></div>
+        <div><div style={{ fontSize: 22, fontWeight: 900, color: COLORS.goldLight }}>Standard</div><div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Active Plan</div></div>
+      </div>
+    </div>
+
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 12, padding: "0 0 20px", position: "relative", zIndex: 1 }}>
+      {[
+        { icon: "➕", label: "New Order", action: "place_order", color: COLORS.gold },
+        { icon: "📍", label: "Track Order", action: "track", color: COLORS.blue },
+        { icon: "🔄", label: "My Plan", action: "subscription", color: COLORS.navy },
+        { icon: "⭐", label: "Rewards", action: "loyalty", color: COLORS.warning },
+        { icon: "💰", label: "Pricing", action: "services", color: COLORS.success },
+        { icon: "🎁", label: "Refer & Earn", action: "referral", color: COLORS.info },
+      ].map(q => (
+        <button key={q.action} onClick={() => setSection(q.action)}
+          style={{ padding: "20px 16px", borderRadius: 16, background: "#fff", border: `2px solid ${q.color}22`, cursor: "pointer", boxShadow: "0 4px 16px rgba(10,22,40,0.1)", display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+          <div style={{ width: 44, height: 44, borderRadius: 12, background: q.color + "18", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>{q.icon}</div>
+          <div style={{ fontWeight: 700, fontSize: 13, color: COLORS.navy }}>{q.label}</div>
+        </button>
+      ))}
+    </div>
+
+    <Card>
+      <SectionHeader title="Active Orders" />
+      {SAMPLE_ORDERS.slice(0, 3).map(o => (
+        <div key={o.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 0", borderBottom: `1px solid ${COLORS.gray100}` }}>
+          <div>
+            <div style={{ fontWeight: 700, color: COLORS.navy, fontSize: 13 }}>{o.id}</div>
+            <div style={{ fontSize: 11, color: COLORS.gray400 }}>{o.services.join(", ")} · {o.date}</div>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <StatusBadge status={o.status} />
+            <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.gold, marginTop: 3 }}>{formatCurrency(o.amount)}</div>
+          </div>
+        </div>
+      ))}
+    </Card>
+  </div>
+);
+
+const PlaceOrder = () => {
+  const [step, setStep] = useState(1);
+  const [selected, setSelected] = useState([]);
+  const [address, setAddress] = useState("12 Banana Island, Lagos");
+  const [date, setDate] = useState("");
+  const [notes, setNotes] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  const toggle = (id) => setSelected(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+  const selectedServices = SERVICES.filter(s => selected.includes(s.id));
+  const total = selectedServices.reduce((sum, s) => sum + s.price, 0);
+
+  if (submitted) return (
+    <Card style={{ textAlign: "center", padding: 40 }}>
+      <div style={{ fontSize: 60, marginBottom: 16 }}>🎉</div>
+      <div style={{ fontSize: 22, fontWeight: 900, color: COLORS.navy, marginBottom: 8 }}>Order Placed!</div>
+      <div style={{ color: COLORS.gray400, marginBottom: 4 }}>Your order ID is</div>
+      <div style={{ fontSize: 28, fontWeight: 900, color: COLORS.gold, marginBottom: 16 }}>DBL-{Math.floor(Math.random() * 9000) + 1000}</div>
+      <div style={{ color: COLORS.gray600, marginBottom: 24 }}>A pickup has been scheduled. You'll receive SMS and WhatsApp notifications.</div>
+      <Btn color={COLORS.blue} onClick={() => { setSubmitted(false); setStep(1); setSelected([]); }}>Place Another Order</Btn>
+    </Card>
+  );
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 0, marginBottom: 24 }}>
+        {["Services", "Schedule", "Confirm"].map((s, i) => (
+          <div key={s} style={{ flex: 1, display: "flex", alignItems: "center" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{ width: 28, height: 28, borderRadius: 99, background: step > i + 1 ? COLORS.success : step === i + 1 ? COLORS.gold : COLORS.gray200, color: step >= i + 1 ? "#fff" : COLORS.gray400, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 800 }}>
+                {step > i + 1 ? "✓" : i + 1}
+              </div>
+              <span style={{ fontSize: 13, fontWeight: step === i + 1 ? 800 : 500, color: step === i + 1 ? COLORS.navy : COLORS.gray400 }}>{s}</span>
+            </div>
+            {i < 2 && <div style={{ flex: 1, height: 2, background: step > i + 1 ? COLORS.success : COLORS.gray200, margin: "0 8px" }} />}
+          </div>
+        ))}
+      </div>
+
+      {step === 1 && (
+        <div>
+          <div style={{ fontWeight: 700, color: COLORS.navy, marginBottom: 14 }}>Select Services</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 12, marginBottom: 24 }}>
+            {SERVICES.map(s => (
+              <button key={s.id} onClick={() => toggle(s.id)}
+                style={{ padding: 16, borderRadius: 14, border: `2px solid ${selected.includes(s.id) ? COLORS.gold : COLORS.gray200}`, background: selected.includes(s.id) ? COLORS.gold + "10" : "#fff", cursor: "pointer", textAlign: "left" }}>
+                <div style={{ fontSize: 26, marginBottom: 6 }}>{s.icon}</div>
+                <div style={{ fontWeight: 700, fontSize: 13, color: COLORS.navy }}>{s.name}</div>
+                <div style={{ fontSize: 11, color: COLORS.gray400 }}>{s.unit}</div>
+                <div style={{ fontWeight: 800, color: COLORS.gold, marginTop: 6 }}>{formatCurrency(s.price)}</div>
+                {selected.includes(s.id) && <div style={{ color: COLORS.success, fontSize: 11, fontWeight: 700, marginTop: 4 }}>✓ Selected</div>}
+              </button>
+            ))}
+          </div>
+          <Btn color={COLORS.gold} onClick={() => setStep(2)} disabled={selected.length === 0} size="lg" style={{ width: "100%" }}>Continue with {selected.length} service(s)</Btn>
+        </div>
+      )}
+
+      {step === 2 && (
+        <Card>
+          <div style={{ fontWeight: 700, color: COLORS.navy, marginBottom: 20, fontSize: 17 }}>Schedule Pickup</div>
+          <Input label="Pickup Address" value={address} onChange={setAddress} />
+          <Input label="Preferred Pickup Date" value={date} onChange={setDate} type="date" />
+          <Input label="Special Instructions (Optional)" value={notes} onChange={setNotes} placeholder="e.g. Handle with care, separate colors..." />
+          <div style={{ display: "flex", gap: 12 }}>
+            <Btn outline color={COLORS.gray400} onClick={() => setStep(1)}>← Back</Btn>
+            <Btn color={COLORS.gold} onClick={() => setStep(3)} size="lg" style={{ flex: 1 }}>Review Order →</Btn>
+          </div>
+        </Card>
+      )}
+
+      {step === 3 && (
+        <Card>
+          <div style={{ fontWeight: 800, color: COLORS.navy, fontSize: 17, marginBottom: 20 }}>Confirm Order</div>
+          <div style={{ background: COLORS.gray50, borderRadius: 12, padding: 16, marginBottom: 20 }}>
+            {selectedServices.map(s => (
+              <div key={s.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: `1px solid ${COLORS.gray100}`, fontSize: 13 }}>
+                <span>{s.icon} {s.name}</span>
+                <span style={{ fontWeight: 700 }}>{formatCurrency(s.price)}</span>
+              </div>
+            ))}
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0 0", fontWeight: 800, fontSize: 15 }}>
+              <span>Estimated Total</span>
+              <span style={{ color: COLORS.gold }}>{formatCurrency(total)}</span>
+            </div>
+            <div style={{ fontSize: 11, color: COLORS.gray400 }}>*Final amount based on actual weight</div>
+          </div>
+          <div style={{ fontSize: 13, color: COLORS.gray600, marginBottom: 20 }}>
+            <div>📍 {address}</div>
+            {date && <div>📅 Pickup: {date}</div>}
+            {notes && <div>📝 {notes}</div>}
+          </div>
+          <div style={{ display: "flex", gap: 12 }}>
+            <Btn outline color={COLORS.gray400} onClick={() => setStep(2)}>← Back</Btn>
+            <Btn color={COLORS.gold} onClick={() => setSubmitted(true)} size="lg" style={{ flex: 1 }}>✓ Place Order</Btn>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+};
+
+const MyOrders = () => (
+  <div>
+    <Card>
+      <SectionHeader title="Order History" action={<Btn size="sm" color={COLORS.gold}>🔍 Filter</Btn>} />
+      {SAMPLE_ORDERS.map(o => (
+        <div key={o.id} style={{ background: COLORS.gray50, borderRadius: 14, padding: 16, marginBottom: 12 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+            <span style={{ fontWeight: 800, color: COLORS.blue }}>{o.id}</span>
+            <StatusBadge status={o.status} />
+          </div>
+          <div style={{ fontSize: 13, color: COLORS.gray600, marginBottom: 8 }}>{o.services.join(", ")} · {o.weight}kg · {o.date}</div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontWeight: 800, color: COLORS.gold, fontSize: 15 }}>{formatCurrency(o.amount)}</span>
+            <div style={{ display: "flex", gap: 8 }}>
+              <Btn size="sm" outline color={COLORS.blue}>Track</Btn>
+              <Btn size="sm" outline color={COLORS.gold}>🧾 Receipt</Btn>
+            </div>
+          </div>
+        </div>
+      ))}
+    </Card>
+  </div>
+);
+
+const TrackOrder = () => {
+  const [orderId, setOrderId] = useState("DBL-001");
+  const [tracked, setTracked] = useState(SAMPLE_ORDERS[0]);
+
+  const handleTrack = () => {
+    const found = SAMPLE_ORDERS.find(o => o.id === orderId);
+    setTracked(found || null);
+  };
+
+  const currentIdx = tracked ? ORDER_STATUSES.findIndex(s => s.key === tracked.status) : -1;
+
+  return (
+    <div>
+      <Card style={{ marginBottom: 20 }}>
+        <div style={{ display: "flex", gap: 12 }}>
+          <input value={orderId} onChange={e => setOrderId(e.target.value)} placeholder="Enter Order ID (e.g. DBL-001)"
+            style={{ flex: 1, padding: "11px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, fontSize: 14, outline: "none" }} />
+          <Btn color={COLORS.gold} onClick={handleTrack}>Track</Btn>
+        </div>
+      </Card>
+
+      {tracked ? (
+        <Card>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 24 }}>
+            <div>
+              <div style={{ fontWeight: 800, color: COLORS.navy, fontSize: 17 }}>{tracked.id}</div>
+              <div style={{ color: COLORS.gray400, fontSize: 13 }}>{tracked.services.join(", ")} · {tracked.date}</div>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              <div style={{ fontWeight: 800, color: COLORS.gold, fontSize: 17 }}>{formatCurrency(tracked.amount)}</div>
+            </div>
+          </div>
+
+          <div>
+            {ORDER_STATUSES.map((s, i) => (
+              <div key={s.key} style={{ display: "flex", gap: 16, marginBottom: 0 }}>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 32 }}>
+                  <div style={{ width: 32, height: 32, borderRadius: 99, background: i < currentIdx ? COLORS.success : i === currentIdx ? s.color : COLORS.gray200, display: "flex", alignItems: "center", justifyContent: "center", fontSize: i <= currentIdx ? 14 : 12, zIndex: 1, flexShrink: 0, border: i === currentIdx ? `3px solid ${s.color}` : "none", boxShadow: i === currentIdx ? `0 0 0 4px ${s.color}22` : "none" }}>
+                    {i < currentIdx ? "✓" : s.icon}
+                  </div>
+                  {i < ORDER_STATUSES.length - 1 && <div style={{ width: 2, flex: 1, minHeight: 24, background: i < currentIdx ? COLORS.success : COLORS.gray200 }} />}
+                </div>
+                <div style={{ padding: "4px 0 20px" }}>
+                  <div style={{ fontWeight: i <= currentIdx ? 700 : 500, color: i <= currentIdx ? COLORS.navy : COLORS.gray400, fontSize: 14 }}>{s.label}</div>
+                  {i === currentIdx && <div style={{ fontSize: 12, color: s.color, fontWeight: 600 }}>Current Status</div>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : tracked === null ? (
+        <Card style={{ textAlign: "center", padding: 40 }}>
+          <div style={{ fontSize: 40, marginBottom: 12 }}>🔍</div>
+          <div style={{ color: COLORS.gray400 }}>Order not found. Please check the ID and try again.</div>
+        </Card>
+      ) : null}
+    </div>
+  );
+};
+
+const ServicePricing = () => (
+  <div>
+    <Card style={{ marginBottom: 20 }}>
+      <SectionHeader title="Our Services & Pricing" />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 12 }}>
+        {SERVICES.map(s => (
+          <div key={s.id} style={{ background: COLORS.gray50, borderRadius: 14, padding: 16, textAlign: "center" }}>
+            <div style={{ fontSize: 32, marginBottom: 8 }}>{s.icon}</div>
+            <div style={{ fontWeight: 700, color: COLORS.navy, fontSize: 14 }}>{s.name}</div>
+            <div style={{ fontSize: 11, color: COLORS.gray400, marginBottom: 8 }}>{s.unit}</div>
+            <div style={{ fontWeight: 900, color: COLORS.gold, fontSize: 18 }}>{formatCurrency(s.price)}</div>
+          </div>
+        ))}
+      </div>
+    </Card>
+
+    <div style={{ fontWeight: 800, color: COLORS.navy, fontSize: 16, marginBottom: 16 }}>Subscription Plans</div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16 }}>
+      {PLANS.map(p => (
+        <Card key={p.id} style={{ textAlign: "center", border: p.popular ? `2px solid ${COLORS.gold}` : undefined }}>
+          {p.popular && <Badge color={COLORS.gold}>Most Popular</Badge>}
+          <div style={{ fontSize: 24, margin: "8px 0" }}>{p.id === "basic" ? "🌱" : p.id === "standard" ? "⭐" : "👑"}</div>
+          <div style={{ fontWeight: 800, color: p.color }}>{p.name}</div>
+          <div style={{ fontWeight: 900, color: COLORS.navy, fontSize: 22, margin: "8px 0" }}>{formatCurrency(p.price)}</div>
+          <div style={{ fontSize: 12, color: COLORS.gray400 }}>{p.kg}kg/month</div>
+          <Btn color={p.color} style={{ width: "100%", marginTop: 12 }}>Subscribe</Btn>
+        </Card>
+      ))}
+    </div>
+  </div>
+);
+
+const MyPlan = () => {
+  const plan = PLANS[1]; // Standard
+  return (
+    <div>
+      <Card style={{ background: `linear-gradient(135deg, ${COLORS.navy}, ${COLORS.blue})`, marginBottom: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 12, marginBottom: 4 }}>Your Current Plan</div>
+            <div style={{ fontWeight: 900, color: COLORS.goldLight, fontSize: 24 }}>⭐ Standard Plan</div>
+            <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, marginTop: 4 }}>Renews July 1, 2024</div>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <div style={{ fontWeight: 900, color: COLORS.goldLight, fontSize: 28 }}>{formatCurrency(plan.price)}</div>
+            <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>per month</div>
+          </div>
+        </div>
+      </Card>
+
+      <Card style={{ marginBottom: 20 }}>
+        <div style={{ fontWeight: 700, color: COLORS.navy, marginBottom: 16 }}>Usage This Month</div>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+          <span style={{ fontSize: 13, color: COLORS.gray600 }}>Kilograms Used</span>
+          <span style={{ fontWeight: 800, color: COLORS.navy }}>31 / 50 kg</span>
+        </div>
+        <ProgressBar value={31} max={50} color={COLORS.gold} />
+        <div style={{ display: "flex", justifyContent: "space-between", marginTop: 8, fontSize: 12, color: COLORS.gray400 }}>
+          <span>19 kg remaining</span>
+          <span>62% used</span>
+        </div>
+      </Card>
+
+      <div style={{ fontWeight: 700, color: COLORS.navy, marginBottom: 14 }}>Upgrade Your Plan</div>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        {PLANS.filter(p => p.id !== "standard").map(p => (
+          <Card key={p.id} style={{ border: `2px solid ${p.color}22` }}>
+            <div style={{ fontWeight: 800, color: p.color, marginBottom: 4 }}>{p.name} Plan</div>
+            <div style={{ fontWeight: 900, color: COLORS.navy, fontSize: 20 }}>{formatCurrency(p.price)}</div>
+            <div style={{ fontSize: 12, color: COLORS.gray400, marginBottom: 12 }}>{p.kg}kg/month</div>
+            <Btn color={p.color} style={{ width: "100%" }} size="sm">{p.kg > 50 ? "Upgrade" : "Downgrade"}</Btn>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const LoyaltyRewards = () => (
+  <div>
+    <Card style={{ background: `linear-gradient(135deg, ${COLORS.gold}, #C9962C)`, marginBottom: 20 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div>
+          <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 12 }}>Your Points Balance</div>
+          <div style={{ fontWeight: 900, color: "#fff", fontSize: 40 }}>⭐ 875</div>
+          <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 12 }}>= {formatCurrency(875 * 10)} in rewards</div>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <Badge color="#fff">Gold Member</Badge>
+          <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, marginTop: 8 }}>125 points to Platinum</div>
+        </div>
+      </div>
+    </Card>
+
+    <Card style={{ marginBottom: 20 }}>
+      <SectionHeader title="Redeem Points" />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        {[
+          { pts: 200, reward: "Free Wash & Fold (2kg)", icon: "🎁" },
+          { pts: 500, reward: "₦5,000 Discount Voucher", icon: "💵" },
+          { pts: 800, reward: "Free Dry Cleaning (1 item)", icon: "🧥" },
+          { pts: 1000, reward: "1 Month Free Delivery", icon: "🚗" },
+        ].map(r => (
+          <div key={r.pts} style={{ background: COLORS.gray50, borderRadius: 14, padding: 16 }}>
+            <div style={{ fontSize: 28, marginBottom: 8 }}>{r.icon}</div>
+            <div style={{ fontWeight: 700, color: COLORS.navy, fontSize: 13, marginBottom: 4 }}>{r.reward}</div>
+            <div style={{ fontWeight: 800, color: COLORS.gold, marginBottom: 10 }}>⭐ {r.pts} pts</div>
+            <Btn size="sm" color={875 >= r.pts ? COLORS.gold : COLORS.gray400} disabled={875 < r.pts} style={{ width: "100%" }}>Redeem</Btn>
+          </div>
+        ))}
+      </div>
+    </Card>
+
+    <Card>
+      <SectionHeader title="Points History" />
+      {[
+        { action: "Order DBL-001 completed", pts: "+45", date: "Jun 4" },
+        { action: "Subscription renewal", pts: "+100", date: "Jun 1" },
+        { action: "Referral reward (Emeka)", pts: "+200", date: "May 28" },
+        { action: "Redeemed discount voucher", pts: "-500", date: "May 15" },
+      ].map((h, i) => (
+        <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "10px 0", borderBottom: `1px solid ${COLORS.gray100}` }}>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.navy }}>{h.action}</div>
+            <div style={{ fontSize: 11, color: COLORS.gray400 }}>{h.date}</div>
+          </div>
+          <span style={{ fontWeight: 800, color: h.pts.startsWith("+") ? COLORS.success : COLORS.danger }}>{h.pts}</span>
+        </div>
+      ))}
+    </Card>
+  </div>
+);
+
+const ReferralProgram = () => (
+  <div>
+    <Card style={{ background: `linear-gradient(135deg, ${COLORS.navy}, ${COLORS.blue})`, marginBottom: 20 }}>
+      <div style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, marginBottom: 8 }}>Your Referral Code</div>
+      <div style={{ fontWeight: 900, color: COLORS.goldLight, fontSize: 32, letterSpacing: 4 }}>ADAEZE200</div>
+      <div style={{ color: "rgba(255,255,255,0.6)", fontSize: 12, marginTop: 8 }}>Share this code. Friends get ₦2,000 off. You earn 200 points!</div>
+      <Btn color={COLORS.gold} style={{ marginTop: 16 }}>📋 Copy Code</Btn>
+    </Card>
+
+    <div style={{ display: "flex", gap: 16, marginBottom: 20 }}>
+      <Stat label="Friends Referred" value="5" icon="👥" color={COLORS.blue} />
+      <Stat label="Points Earned" value="1,000" icon="⭐" color={COLORS.gold} />
+      <Stat label="Pending" value="2" icon="⏳" color={COLORS.warning} />
+    </div>
+
+    <Card>
+      <SectionHeader title="Share Via" />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
+        {[{ icon: "💬", label: "WhatsApp" }, { icon: "📱", label: "SMS" }, { icon: "📧", label: "Email" }, { icon: "🔗", label: "Copy Link" }].map(s => (
+          <button key={s.label} style={{ padding: "14px 8px", borderRadius: 12, border: `2px solid ${COLORS.gray200}`, background: "#fff", cursor: "pointer" }}>
+            <div style={{ fontSize: 24, marginBottom: 4 }}>{s.icon}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.navy }}>{s.label}</div>
+          </button>
+        ))}
+      </div>
+    </Card>
+  </div>
+);
+
+// ============================================================
+// RIDER PORTAL
+// ============================================================
+const RiderPortal = ({ section }) => {
+  const assigned = SAMPLE_ORDERS.filter(o => ["pickup_scheduled", "picked_up", "ready"].includes(o.status));
+
+  return (
+    <div>
+      <div style={{ background: `linear-gradient(135deg, ${COLORS.navy}, ${COLORS.blue})`, borderRadius: 20, padding: 24, color: "#fff", marginBottom: 20 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <div style={{ fontSize: 13, color: "rgba(255,255,255,0.6)" }}>Good morning,</div>
+            <div style={{ fontSize: 22, fontWeight: 900 }}>Tunde Balogun 🚗</div>
+          </div>
+          <div style={{ background: COLORS.success, borderRadius: 10, padding: "6px 14px", fontSize: 12, fontWeight: 800 }}>● Online</div>
+        </div>
+        <div style={{ display: "flex", gap: 24, marginTop: 16 }}>
+          <div><div style={{ fontWeight: 900, fontSize: 22, color: COLORS.goldLight }}>3</div><div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Pickups</div></div>
+          <div><div style={{ fontWeight: 900, fontSize: 22, color: COLORS.goldLight }}>2</div><div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Deliveries</div></div>
+          <div><div style={{ fontWeight: 900, fontSize: 22, color: COLORS.goldLight }}>⭐ 4.8</div><div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }}>Rating</div></div>
+        </div>
+      </div>
+
+      <div style={{ fontWeight: 800, color: COLORS.navy, fontSize: 16, marginBottom: 14 }}>Assigned Tasks</div>
+      {assigned.map(o => (
+        <Card key={o.id} style={{ marginBottom: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+            <div>
+              <div style={{ fontWeight: 800, color: COLORS.navy }}>{o.customer}</div>
+              <div style={{ fontSize: 12, color: COLORS.gray400 }}>{o.id} · {o.phone}</div>
+            </div>
+            <StatusBadge status={o.status} />
+          </div>
+          <div style={{ background: COLORS.gray50, borderRadius: 10, padding: 12, marginBottom: 12 }}>
+            <div style={{ fontSize: 13, color: COLORS.gray600 }}>📍 {o.address}</div>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <Btn size="sm" color={COLORS.blue} style={{ flex: 1 }}>📍 Get Directions</Btn>
+            {o.status === "pickup_scheduled" && <Btn size="sm" color={COLORS.gold} style={{ flex: 1 }}>✅ Mark Picked Up</Btn>}
+            {o.status === "ready" && <Btn size="sm" color={COLORS.success} style={{ flex: 1 }}>✅ Mark Delivered</Btn>}
+            <Btn size="sm" outline color={COLORS.blue}>📷 Proof</Btn>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+};
+
+// ============================================================
+// OPERATIONS PORTAL
+// ============================================================
+const OperationsPortal = () => {
+  const [orders, setOrders] = useState(SAMPLE_ORDERS);
+
+  const processing = orders.filter(o => ["picked_up", "washing", "drying", "ironing", "quality_check"].includes(o.status));
+
+  const nextStatus = {
+    picked_up: "washing", washing: "drying", drying: "ironing", ironing: "quality_check", quality_check: "ready"
+  };
+
+  const advance = (id) => setOrders(prev => prev.map(o => o.id === id && nextStatus[o.status] ? { ...o, status: nextStatus[o.status] } : o));
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginBottom: 24 }}>
+        <Stat label="In Queue" value={processing.length} icon="⚙️" color={COLORS.blue} />
+        <Stat label="Washing" value={orders.filter(o => o.status === "washing").length} icon="🫧" color={COLORS.info} />
+        <Stat label="Quality Check" value={orders.filter(o => o.status === "quality_check").length} icon="✅" color={COLORS.success} />
+        <Stat label="Ready Today" value={orders.filter(o => o.status === "ready").length} icon="📦" color={COLORS.gold} />
+      </div>
+
+      <Card style={{ marginBottom: 20 }}>
+        <SectionHeader title="🔍 Scan Order" subtitle="Scan barcode or enter order ID" />
+        <div style={{ display: "flex", gap: 12 }}>
+          <input placeholder="Scan or type Order ID..." style={{ flex: 1, padding: "11px 14px", borderRadius: 10, border: `1.5px solid ${COLORS.gray200}`, fontSize: 14, outline: "none" }} />
+          <Btn color={COLORS.gold}>📷 Scan</Btn>
+          <Btn color={COLORS.blue} outline>Search</Btn>
+        </div>
+      </Card>
+
+      <div style={{ fontWeight: 800, color: COLORS.navy, fontSize: 16, marginBottom: 14 }}>Processing Queue</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
+        {processing.map(o => {
+          const s = ORDER_STATUSES.find(x => x.key === o.status);
+          return (
+            <Card key={o.id} style={{ border: `2px solid ${s?.color}22` }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
+                <span style={{ fontWeight: 800, color: COLORS.blue }}>{o.id}</span>
+                <StatusBadge status={o.status} />
+              </div>
+              <div style={{ fontWeight: 700, color: COLORS.navy, marginBottom: 4 }}>{o.customer}</div>
+              <div style={{ fontSize: 12, color: COLORS.gray400, marginBottom: 4 }}>{o.services.join(", ")}</div>
+              <div style={{ fontSize: 12, color: COLORS.gray600, marginBottom: 12 }}>⚖️ {o.weight} kg</div>
+              <div style={{ display: "flex", gap: 8 }}>
+                {nextStatus[o.status] && (
+                  <Btn size="sm" color={s?.color} onClick={() => advance(o.id)} style={{ flex: 1 }}>
+                    Next: {ORDER_STATUSES.find(x => x.key === nextStatus[o.status])?.label}
+                  </Btn>
+                )}
+                <Btn size="sm" outline color={COLORS.danger}>⚠️ Flag</Btn>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+// ============================================================
+// STAFF MANAGEMENT
+// ============================================================
+const StaffManagement = () => (
+  <div>
+    <div style={{ display: "flex", gap: 16, marginBottom: 24 }}>
+      <Stat label="Total Staff" value="12" icon="👤" color={COLORS.blue} />
+      <Stat label="Active Today" value="9" icon="✅" color={COLORS.success} />
+      <Stat label="Riders" value="3" icon="🚗" color={COLORS.gold} />
+      <Stat label="Operations" value="5" icon="⚙️" color={COLORS.info} />
+    </div>
+    <Card>
+      <SectionHeader title="Staff Accounts" action={<Btn size="sm" color={COLORS.gold}>+ Add Staff</Btn>} />
+      <Table
+        cols={["Name", "Role", "Email", "Status", "Permissions", "Actions"]}
+        rows={[
+          ["Ade Johnson", <Badge color={COLORS.blue}>Admin</Badge>, "ade@dblessed.ng", <Badge color={COLORS.success}>Active</Badge>, "Full Access", <Btn size="sm" outline color={COLORS.blue}>Edit</Btn>],
+          ["Tunde Balogun", <Badge color={COLORS.gold}>Rider</Badge>, "tunde@dblessed.ng", <Badge color={COLORS.success}>Active</Badge>, "Rider Only", <Btn size="sm" outline color={COLORS.blue}>Edit</Btn>],
+          ["Seun Adeyemi", <Badge color={COLORS.gold}>Rider</Badge>, "seun@dblessed.ng", <Badge color={COLORS.success}>Active</Badge>, "Rider Only", <Btn size="sm" outline color={COLORS.blue}>Edit</Btn>],
+          ["Ngozi Williams", <Badge color={COLORS.info}>Operations</Badge>, "ngozi@dblessed.ng", <Badge color={COLORS.success}>Active</Badge>, "Ops Only", <Btn size="sm" outline color={COLORS.blue}>Edit</Btn>],
+          ["Emeka Peters", <Badge color={COLORS.info}>Operations</Badge>, "emeka@dblessed.ng", <Badge color={COLORS.warning}>On Leave</Badge>, "Ops Only", <Btn size="sm" outline color={COLORS.blue}>Edit</Btn>],
+        ]}
+      />
+    </Card>
+  </div>
+);
+
+// ============================================================
+// MAIN APP
+// ============================================================
+export default function App() {
+  const [role, setRole] = useState("admin");
+  const [activeSection, setActiveSection] = useState("dashboard");
+  const [darkMode, setDarkMode] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+
+  const sectionTitles = {
+    dashboard: "Dashboard Overview", orders: "Orders Management", customers: "Customer Management",
+    services: "Services & Pricing", riders: "Riders & Dispatch", inventory: "Inventory Management",
+    subscriptions: "Subscriptions", pos: "POS System", reports: "Reports & Analytics",
+    notifications: "Notifications Center", staff: "Staff & Roles",
+    home: "Welcome", place_order: "Place New Order", my_orders: "My Orders", track: "Track Order",
+    subscription: "My Subscription", loyalty: "Rewards & Loyalty", referral: "Refer & Earn", addresses: "My Addresses", invoices: "Invoices",
+    rider_dash: "My Tasks", pickups: "Pickups", deliveries: "Deliveries", routes: "Routes", history: "Trip History",
+    ops_dash: "Operations Dashboard", assigned: "Assigned Orders", processing: "Processing", scanning: "Scan Orders", incidents: "Incidents",
+  };
+
+  const bg = darkMode ? "#0D1B2E" : COLORS.gray50;
+
+  const renderContent = () => {
+    if (role === "admin") {
+      switch (activeSection) {
+        case "dashboard": return <AdminDashboard />;
+        case "orders": return <OrdersManagement />;
+        case "customers": return <CustomersManagement />;
+        case "services": return <ServicesManagement />;
+        case "riders": return <RidersDashboard />;
+        case "inventory": return <InventoryManagement />;
+        case "subscriptions": return <Subscriptions />;
+        case "pos": return <POSSystem />;
+        case "reports": return <Reports />;
+        case "notifications": return <Notifications />;
+        case "staff": return <StaffManagement />;
+        default: return <AdminDashboard />;
+      }
+    }
+    if (role === "customer") return <CustomerPortal section={activeSection} setSection={setActiveSection} />;
+    if (role === "rider") return <RiderPortal section={activeSection} />;
+    if (role === "operations") return <OperationsPortal />;
+    return <AdminDashboard />;
+  };
+
+  return (
+    <div style={{ display: "flex", minHeight: "100vh", background: bg, fontFamily: "'Segoe UI', system-ui, sans-serif" }}>
+      <Sidebar role={role} setRole={r => { setRole(r); setActiveSection(r === "admin" ? "dashboard" : r === "customer" ? "home" : r === "rider" ? "rider_dash" : "ops_dash"); }}
+        activeSection={activeSection} setActiveSection={setActiveSection}
+        darkMode={darkMode} setDarkMode={setDarkMode}
+        collapsed={collapsed} setCollapsed={setCollapsed} />
+
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <Topbar role={role} section={sectionTitles[activeSection] || "Dashboard"} />
+
+        <main style={{ flex: 1, overflowY: "auto", padding: "24px 28px" }}>
+          <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+            {renderContent()}
+          </div>
+        </main>
+
+        <div style={{ background: COLORS.white, borderTop: `1px solid ${COLORS.gray100}`, padding: "10px 28px", display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, color: COLORS.gray400 }}>
+          <span>© 2024 DBlessed Laundry and Services Ltd. All rights reserved.</span>
+          <span>v1.0.0 · Lagos, Nigeria · <span style={{ color: COLORS.success }}>●</span> All systems operational</span>
+        </div>
+      </div>
+    </div>
+  );
+}
